@@ -3,10 +3,15 @@ import { connectToDatabase } from '@/lib/mongodb';
 import ActivityModel from '@/lib/models/Activity';
 import { pusherServer, ACTIVITY_CHANNEL, ACTIVITY_UPDATE_EVENT } from '@/lib/pusher';
 
-// Location type definition
+// Location type definition for the request
 interface Location {
     lat: number;
     lng: number;
+}
+
+// Location type definition for the database model
+interface ActivityLocation extends Location {
+    count: number;
 }
 
 // GET all activities
@@ -54,7 +59,7 @@ export async function POST(req: NextRequest) {
                 // Add or update location
                 if (location) {
                     const existingLocationIndex = activity.locations.findIndex(
-                        (loc: Location) => loc.lat === location.lat && loc.lng === location.lng
+                        (loc: ActivityLocation) => loc.lat === location.lat && loc.lng === location.lng
                     );
 
                     if (existingLocationIndex > -1) {
@@ -72,19 +77,29 @@ export async function POST(req: NextRequest) {
             } else if (action === 'end') {
                 activity.count = Math.max(0, activity.count - 1);
 
-                // Decrease location count if location is provided
+                // If a location is provided, find it and decrease its count
+                let locationIndex = -1;
                 if (location) {
-                    const locationIndex = activity.locations.findIndex(
-                        (loc: Location) => loc.lat === location.lat && loc.lng === location.lng
+                    locationIndex = activity.locations.findIndex(
+                        (loc: ActivityLocation) => loc.lat === location.lat && loc.lng === location.lng
+                    );
+                }
+
+                // If the location is not provided or not found, find the first location with a positive count
+                if (locationIndex === -1 && activity.locations.length > 0) {
+                    locationIndex = activity.locations.findIndex((loc: ActivityLocation) => loc.count > 0);
+                }
+
+                // If a location to update is found, perform the operation
+                if (locationIndex > -1) {
+                    activity.locations[locationIndex].count = Math.max(
+                        0,
+                        activity.locations[locationIndex].count - 1
                     );
 
-                    if (locationIndex > -1) {
-                        activity.locations[locationIndex].count = Math.max(0, activity.locations[locationIndex].count - 1);
-
-                        // Remove location if count is 0
-                        if (activity.locations[locationIndex].count === 0) {
-                            activity.locations.splice(locationIndex, 1);
-                        }
+                    // If the number of people at the location drops to 0, remove it from the list
+                    if (activity.locations[locationIndex].count === 0) {
+                        activity.locations.splice(locationIndex, 1);
                     }
                 }
             }
@@ -130,4 +145,4 @@ export async function POST(req: NextRequest) {
 }
 
 // Make sure this route is dynamic
-export const dynamic = 'force-dynamic'; 
+export const dynamic = 'force-dynamic';

@@ -281,7 +281,8 @@ export default function Home() {
       setIsLoading(true);
       const response = await axios.post('/api/activities', {
         name: currentActivity,
-        action: 'end'
+        action: 'end',
+        location: userLocation // Kullanıcı konumunu gönder
       });
 
       // Önce localStorage'dan kaldır
